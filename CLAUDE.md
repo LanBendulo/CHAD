@@ -18,7 +18,7 @@ Personal macro and workout tracker. One user, one iPhone, installed as a PWA fro
 
 ## Offline and updates
 
-- `src/sw.js` is the service worker, hand-written so it stays small. `scripts/build-sw.mjs` adds the file list after each build and writes it to the site root.
+- `src/sw.js` is the service worker, hand-written so it stays small. `scripts/build-sw.mjs` adds the file list after each build and writes it to the site root. Because of that step, `vercel.json` publishes `out` as plain files: the Next.js preset would leave the service worker out.
 - A new version waits until no workout is active. Never call `skipWaiting` automatically.
 - Database changes go in a new entry at the end of `VERSIONS` in `src/data/db.ts`. Never edit an old entry. The same steps update old backups, so also extend the checks in `src/data/backup.ts`, and leave `scripts/fixture.mjs` at version 1.
 
