@@ -11,11 +11,13 @@ type Props = {
   /** Stays under the title while the rest scrolls. */
   top?: ReactNode;
   tall?: boolean;
+  /** The closing button. "Cancel" when leaving means nothing happens. */
+  done?: "Done" | "Cancel";
   children: ReactNode;
 };
 
 /** A bottom sheet. Drag the header down, tap outside, press Escape or tap Done to close it. */
-export function Sheet({ open, onClose, title, leading, top, tall, children }: Props) {
+export function Sheet({ open, onClose, title, leading, top, tall, done = "Done", children }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const drag = useRef<{ y: number; at: number; moving: boolean } | null>(null);
 
@@ -75,7 +77,7 @@ export function Sheet({ open, onClose, title, leading, top, tall, children }: Pr
         <div className="grid min-h-11 grid-cols-[1fr_auto_1fr] items-center">
           <div className="justify-self-start">{leading}</div>
           <h2 className="text-body font-semibold">{title}</h2>
-          <button type="button" className="pressable min-h-11 min-w-11 justify-self-end text-body font-semibold" onClick={onClose}>Done</button>
+          <button type="button" className="pressable min-h-11 min-w-11 justify-self-end text-body font-semibold" onClick={onClose}>{done}</button>
         </div>
         {top}
       </header>

@@ -7,6 +7,8 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "CHAD",
   description: "My macro and workout tracker.",
+  applicationName: "CHAD",
+  appleWebApp: { capable: true, title: "CHAD", statusBarStyle: "black-translucent" },
   robots: { index: false, follow: false },
   formatDetection: { telephone: false, date: false, address: false, email: false },
 };
@@ -18,10 +20,19 @@ export const viewport: Viewport = {
   themeColor: "#0d1416",
 };
 
+// Runs before the first paint, so a light theme never flashes dark. The status bar text is white unless told otherwise.
+const startTheme = `try {
+  var theme = localStorage.getItem("theme");
+  if (theme) document.documentElement.dataset.theme = theme;
+  if (theme === "light" || (theme === "system" && matchMedia("(prefers-color-scheme: light)").matches))
+    document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]').content = "default";
+} catch (e) {}`;
+
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" data-theme="dark" suppressHydrationWarning>
       <body>
+        <script dangerouslySetInnerHTML={{ __html: startTheme }} />
         <AppProvider>
           <Shell>{children}</Shell>
         </AppProvider>

@@ -46,6 +46,11 @@ describe("day sentence", () => {
     expect(daySentence(meals("lunch"), "complete", push("done"))).toBe("Food and Push day are both done.");
   });
 
+  it("leaves training out when there is no routine yet", () => {
+    expect(daySentence([], undefined)).toBe("Your day is open.");
+    expect(daySentence(meals("lunch"), "complete")).toBe("Food is done for today.");
+  });
+
   it("still reads well when a full day is marked incomplete", () => {
     expect(daySentence(meals("breakfast", "lunch", "dinner"), "incomplete", push("next"))).toBe(
       "Breakfast, lunch and dinner are logged, and Push day is next.",

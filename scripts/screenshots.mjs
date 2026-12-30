@@ -4,6 +4,7 @@ import { mkdirSync } from "node:fs";
 import { createServer } from "node:http";
 import { webkit } from "playwright";
 import handler from "serve-handler";
+import { backupFile, seed } from "./fixture.mjs";
 
 const dir = "screenshots";
 mkdirSync(dir, { recursive: true });
@@ -51,11 +52,9 @@ async function audit(page, name) {
 async function walk(theme, { rem, width = 390, height = 844, safe = [59, 34], tag = theme } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
   const page = await context.newPage();
-  page.setDefaultTimeout(4000);
+  page.setDefaultTimeout(8000);
   page.on("pageerror", (e) => problems.push(`${tag}: page error ${e.message}`));
   page.on("console", (m) => {
-    // Next.js names these prefetch files wrongly on Windows only (vercel/next.js#85374). Pages still open.
-    if (process.platform === "win32" && m.location().url.includes("__PAGE__.txt")) return;
     if (m.type() === "error") problems.push(`${tag}: console ${m.text()} ${m.location().url}`);
   });
   const poses = {};
@@ -67,11 +66,56 @@ async function walk(theme, { rem, width = 390, height = 844, safe = [59, 34], ta
   };
   const button = (name, options) => page.getByRole("button", { name, ...options });
 
+  const style = () => page.addStyleTag({ content: phone(...safe) + (rem ? `html{font-size:${rem}px!important}` : "") });
+  const paint = () => page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
   await page.goto(base);
-  await page.addStyleTag({ content: phone(...safe) + (rem ? `html{font-size:${rem}px!important}` : "") });
+  await style();
+  await button("Set up in Safari instead").waitFor();
+  await paint(); // Before setup the app is always dark; this shows the light colors too.
+  await shot("a-install");
+  await button("Set up in Safari instead").click();
+  await shot("b-about");
+  await button("See my targets").click();
+  await shot("b-about-errors");
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.getByText("Male", { exact: true }).click();
+  await page.getByLabel("Age").fill("28");
+  await page.getByLabel("Height").fill("172");
+  await page.getByLabel("Weight").fill("74");
+  await page.getByText("Moderately active").click();
+  await page.getByText("Lose", { exact: true }).click();
+  await shot("b-about-filled");
+  await button("See my targets").click();
+  await shot("c-targets");
+  await button("Change these").click();
+  await page.getByLabel("Calories").fill("2400");
+  await shot("c-targets-change");
+  await button("Start using CHAD").click();
+  await page.getByText("No routine yet").waitFor();
+  await paint();
+  await shot("d-today-empty");
+  await button("Add food to lunch").click();
+  await shot("d-food-empty");
+  await page.evaluate(() => new Promise((done) => { const r = indexedDB.deleteDatabase("chad"); r.onsuccess = r.onerror = done; }));
+
+  await seed(page, base);
+  await style();
   await page.getByRole("link", { name: "Settings" }).click();
   await page.getByText(theme === "dark" ? "Dark" : "Light", { exact: true }).click();
   await shot("8-settings");
+  await page.evaluate(() => scrollTo(0, 9999));
+  await shot("8-settings-end");
+  await button("Restore from a backup").click();
+  await shot("8-restore");
+  await page.locator("input[type=file]").setInputFiles({ name: "x.json", mimeType: "application/json", buffer: Buffer.from(backupFile()) });
+  await button("Continue").waitFor();
+  await shot("8-restore-review");
+  await button("Continue").click();
+  await shot("8-restore-confirm");
+  await button("Cancel").click();
+  await page.getByRole("link", { name: "Daily targets" }).click();
+  await shot("8-targets");
+  await page.getByRole("link", { name: "Settings" }).click();
   await page.getByRole("link", { name: "Train" }).click();
   await shot("9-train");
   await page.getByRole("link", { name: "Today" }).click();
@@ -101,7 +145,9 @@ async function walk(theme, { rem, width = 390, height = 844, safe = [59, 34], ta
   await button("Done", { exact: true }).last().click();
   for (let i = 0; i < 13 && (await page.getByTestId("set-entry").count()); i++) {
     await button("Log set").click();
+    await button("Skip rest").or(button("Finish workout")).first().waitFor();
     if (await button("Skip rest").count()) await button("Skip rest").click();
+    await page.getByTestId("set-entry").or(button("Finish workout")).first().waitFor();
   }
   await shot("6-all-done");
   await button("Finish workout").click();

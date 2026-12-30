@@ -34,7 +34,7 @@ A day counts toward adaptive targets only if "Done for today" was tapped, or bre
 
 Real data lives only on the main Vercel production address, never on preview links. Phase 2 must state clearly which address to install.
 
-The main address is https://chad-tracker-five.vercel.app (Vercel project `chad-tracker`). `chad-tracker.vercel.app` belongs to someone else. Pushing to `main` on GitHub updates the main address. Until Phase 2 it holds sample data only.
+The main address is https://chad-tracker-five.vercel.app (Vercel project `chad-tracker`). `chad-tracker.vercel.app` belongs to someone else. Pushing to `main` on GitHub updates the main address. It holds my real data from Phase 2 on.
 
 ### Exercises
 
@@ -70,14 +70,14 @@ Login and sync may come later. Neither is built now, but the data is prepared:
 | routines | routine | Order, exercises, sets, rep range, rest, supersets |
 | workouts | workout | Status, start day, times, notes, rest timer, exercises and sets |
 | suggestions | week | Estimated expenditure, proposed change, reason, answer |
-| deletions | deleted record | Table, record ID, time deleted |
+| deletions | deleted record | `table:recordId` as ID, table, record ID, time deleted |
 
 Workouts save as one record after every change. Records and volume are calculated, never stored.
 
 ## Phases
 
 1. Tokens, Tuko, and Today, Food sheet, Live workout and Rest with sample data
-2. Storage, first launch, targets, backup and restore, offline, install, first deployment. Delete `src/sample-data.ts` first.
+2. Storage, first launch, targets, backup and restore, offline, install, first deployment. Done. Made-up data now lives only in `scripts/fixture.mjs`.
 3. Foods, logging, re-logging, copy meal, daily and weekly views, weight log
 4. Exercise library, routines, live workout, set types, supersets, rest timer, recovery
 5. Calculators, next-set suggestions, history, calendar, records, charts, weekly sets

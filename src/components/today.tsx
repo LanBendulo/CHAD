@@ -4,10 +4,11 @@ import { Apple, Moon, Plus, Settings, Sun, Sunrise } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { useApp, useReady } from "@/data/store";
+import { backupDue } from "@/data/backup";
+import { useApp } from "@/data/store";
 import type { Entry } from "@/data/types";
 import { dayTitle } from "@/logic/day";
-import { daySentence, isDayComplete, mainMealsLogged, MEALS, totals } from "@/logic/food";
+import { daySentence, isDayComplete, mainMealsLogged, MEALS, totals, type Training } from "@/logic/food";
 import { setCounts } from "@/logic/workout";
 import { Button, IconButton } from "./button";
 import { GripBar } from "./grip-bar";
@@ -19,31 +20,18 @@ import { useNow } from "./use-now";
 const page = "mx-auto max-w-[480px] pt-[calc(var(--safe-top)+8px)] pr-5 pb-[calc(var(--tabbar)+var(--tabbar-bottom)+80px)] pl-12";
 
 export function Today() {
-  return useReady() ? <Loaded /> : <Loading />;
-}
-
-function Loading() {
-  return (
-    <main className={page} aria-busy="true">
-      <p className="sr-only">Loading your day</p>
-      <div className="mt-14 h-14 w-40 rounded-pad bg-raised" />
-      <div className="mt-8 h-24 rounded-pad bg-raised" />
-      <div className="mt-8 h-64 rounded-pad bg-raised" />
-    </main>
-  );
-}
-
-function Loaded() {
   const app = useApp();
-  const { entries, mark, targets, routine, workout, celebrating, celebrated } = app;
+  const { entries, mark, targets, routine, workout, celebrating, celebrated, settings } = app;
   const router = useRouter();
   const now = useNow();
 
   const eaten = totals(entries);
   const left = Math.round(targets.kcal - eaten.kcal);
   const foodDone = isDayComplete(entries, mark);
-  const counts = setCounts((workout ?? routine).exercises);
-  const training = { name: workout?.name ?? routine.name, state: workout ? (workout.endedAt ? "done" : "active") : "next" } as const;
+  const plan = workout ?? routine;
+  const counts = setCounts(plan?.exercises ?? []);
+  const training: Training | undefined = plan && { name: plan.name, state: workout ? workout.status : "next" };
+  const remind = backupDue(settings.lastBackupAt, settings.createdAt, now);
 
   useEffect(() => {
     if (!celebrating) return;
@@ -51,10 +39,10 @@ function Loaded() {
     return () => clearTimeout(timer);
   }, [celebrating, celebrated]);
 
-  const pose: TukoPose = celebrating ? "celebrating" : training.state !== "done" ? "clinging" : foodDone ? "sleeping" : "flexing";
+  const pose: TukoPose = celebrating ? "celebrating" : training?.state !== "done" ? "clinging" : foodDone ? "sleeping" : "flexing";
 
-  function train() {
-    if (!workout) app.startWorkout();
+  async function train() {
+    if (!workout) await app.startWorkout();
     router.push("/workout");
   }
 
@@ -65,9 +53,9 @@ function Loaded() {
         foodDone={foodDone}
         training={{
           name: "Training",
-          label: training.state === "done" ? "Training done" : training.state === "active" ? `Training ${counts.done} of ${counts.planned}` : "Training",
-          value: training.state === "done" ? 1 : counts.done,
-          max: training.state === "done" ? 1 : counts.planned,
+          label: training?.state === "done" ? "Training done" : training?.state === "active" ? `Training ${counts.done} of ${counts.planned}` : "Training",
+          value: training?.state === "done" ? 1 : counts.done,
+          max: training?.state === "done" ? 1 : counts.planned,
         }}
       />
       <main className={page}>
@@ -81,12 +69,18 @@ function Loaded() {
           <span className="text-muted">{left >= 0 ? "calories left" : "calories over target"}</span>
         </p>
 
-        <div className={`mt-3 flex min-h-26 items-center gap-3 ${!app.mascot ? "" : pose === "clinging" ? "-ml-[42px]" : "-ml-2"}`}>
-          {app.mascot && <Tuko pose={pose} className="relative z-10 size-26 shrink-0" />}
+        <div className={`mt-3 flex min-h-26 items-center gap-3 ${!settings.mascot ? "" : pose === "clinging" ? "-ml-[42px]" : "-ml-2"}`}>
+          {settings.mascot && <Tuko pose={pose} className="relative z-10 size-26 shrink-0" />}
           <p data-testid="sentence">{daySentence(entries, mark, training)}</p>
         </div>
 
         <section className="mt-3" aria-label="Macros"><MacroLines eaten={eaten} targets={targets} /></section>
+
+        {remind && (
+          <Link href="/settings" className="mt-4 -mb-2 flex min-h-11 items-center text-caption text-muted">
+            <span>{settings.lastBackupAt ? "Your last backup is over a week old." : "You have no backup yet."} <span className="font-semibold text-ink underline underline-offset-4">Back up</span></span>
+          </Link>
+        )}
 
         {/* One raised layer for the day's log. It runs off the right edge and the bottom. */}
         <div className="-mr-5 mt-6 -mb-[calc(var(--tabbar)+var(--tabbar-bottom)+80px)] -ml-3 rounded-tl-sheet border-t border-l border-line bg-surface pt-5 pr-5 pb-[calc(var(--tabbar)+var(--tabbar-bottom)+80px)] pl-5">
@@ -99,17 +93,19 @@ function Loaded() {
         </section>
 
         <section className="mt-9">
-          <h2 className="text-section font-bold">{training.name}</h2>
-          {training.state === "next" ? (
+          <h2 className="text-section font-bold">{training?.name ?? "Training"}</h2>
+          {!training ? (
+            <p className="mt-1 text-muted">No routine yet. Routines arrive in Phase 4.</p>
+          ) : training.state === "next" ? (
             <ul className="mt-1 divide-y divide-line">
-              {routine.exercises.map((e) => (
+              {plan!.exercises.map((e) => (
                 <li key={e.exerciseId} className="flex justify-between gap-3 py-2.5">{e.name}<span className="shrink-0 text-muted"><span className="number">{e.sets.length}</span> sets</span></li>
               ))}
             </ul>
           ) : (
             <p className="mt-1 text-muted">{training.state === "done" ? `Finished. ${counts.done} sets.` : `In progress. ${counts.done} of ${counts.planned} sets.`}</p>
           )}
-          {training.state !== "done" && <Button className="mt-3 w-full" onClick={train}>{training.state === "active" ? "Resume workout" : "Start workout"}</Button>}
+          {training && training.state !== "done" && <Button className="mt-3 w-full" onClick={train}>{training.state === "active" ? "Resume workout" : "Start workout"}</Button>}
         </section>
         </div>
       </main>

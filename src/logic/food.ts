@@ -58,9 +58,9 @@ export function recentFoods(foods: Food[], limit = 5): Food[] {
 export type Training = { name: string; state: "next" | "active" | "done" };
 
 /** One plain sentence about the day. It reports; it never judges. */
-export function daySentence(entries: Pick<Entry, "meal">[], mark: DayMark | undefined, training: Training): string {
+export function daySentence(entries: Pick<Entry, "meal">[], mark: DayMark | undefined, training?: Training): string {
   const foodDone = isDayComplete(entries, mark);
-  if (foodDone && training.state === "done") return `Food and ${training.name} are both done.`;
+  if (foodDone && training?.state === "done") return `Food and ${training.name} are both done.`;
 
   const logged = mainMealsLogged(entries);
   const list = logged.length > 1 ? `${logged.slice(0, -1).join(", ")} and ${logged.at(-1)}` : logged[0];
@@ -69,6 +69,7 @@ export function daySentence(entries: Pick<Entry, "meal">[], mark: DayMark | unde
     : list
       ? `${list[0]!.toUpperCase()}${list.slice(1)} ${logged.length > 1 ? "are" : "is"} logged`
       : "Your day is open";
+  if (!training) return `${food}.`;
   const verb = { next: "is next", active: "is in progress", done: "is done" }[training.state];
   return `${food}, and ${training.name} ${verb}.`;
 }

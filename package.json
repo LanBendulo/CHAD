@@ -4,16 +4,19 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build && node scripts/build-sw.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "node scripts/test.mjs",
     "check": "npm run typecheck && npm run lint && npm run test && npm run build",
     "phone": "npm run build && serve out -l tcp://0.0.0.0:3000",
     "screenshots": "node scripts/screenshots.mjs",
-    "interactions": "node scripts/interactions.mjs"
+    "interactions": "node scripts/interactions.mjs",
+    "offline": "node scripts/offline.mjs",
+    "browser": "node scripts/browser.mjs"
   },
   "dependencies": {
+    "dexie": "^4.4.7",
     "lucide-react": "^1.97.0",
     "next": "^16.5.3",
     "react": "^19.3.1",
@@ -26,6 +29,7 @@
     "@types/react-dom": "^19.3.0",
     "eslint": "^10.17.0",
     "eslint-config-next": "^16.5.3",
+    "fake-indexeddb": "^6.2.9",
     "playwright": "^1.66.1",
     "serve": "^14.2.8",
     "serve-handler": "^6.1.8",

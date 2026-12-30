@@ -1,151 +1,160 @@
 "use client";
 
-import { createContext, useContext, useMemo, useReducer, useSyncExternalStore, type ReactNode } from "react";
+import { liveQuery } from "dexie";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { manilaDay } from "@/logic/day";
-import { isDayComplete, mealName } from "@/logic/food";
-import { adjustRest } from "@/logic/rest";
-import { addSet, finishWorkout, logSet, position, skipExercise, startWorkout } from "@/logic/workout";
-import { sampleEntries, sampleFoods, sampleRoutine, sampleTargets } from "@/sample-data";
-import { newStamp } from "./stamp";
-import type { DayMark, Entry, Food, Meal, Nutrition, Routine, SetValues, Stamped, Theme, Workout } from "./types";
+import type { Position } from "@/logic/workout";
+import * as actions from "./actions";
+import { createBackup, readBackup, restoreBackup, type Backup } from "./backup";
+import { ChadDb } from "./db";
+import type { Food, Meal, Nutrition, Profile, SetValues, Settings, Targets } from "./types";
 
-/**
- * The data layer. Screens read and change data only through `useApp`.
- * Phase 1 keeps sample data in memory. Phase 2 swaps this for IndexedDB behind the same hook.
- */
-type Data = {
-  day: string;
-  foods: Food[];
-  entries: Entry[];
-  mark?: DayMark;
-  targets: Nutrition;
-  routine: Routine;
-  workout?: Workout;
-  theme: Theme;
-  mascot: boolean;
-};
+/** The only door to the data. Screens use `useApp` and never see the database. */
+const db = new ChadDb();
 
-type Undo = { kind: "food" | "set" | "skip" | "finish"; label: string; at: number; previous: Data };
-type State = { data: Data; undo?: Undo; celebrating: boolean };
+type Undo = { kind: "food" | "set" | "skip" | "finish"; label: string; at: number; run: (now: number) => Promise<unknown> };
+type Data = Omit<actions.Today, "settings" | "targets"> & { day: string; settings: Settings; targets: Targets };
 
-type Action =
-  | { type: "logFood"; food: Food; meal: Meal; quantity: number; stamp: Stamped }
-  | { type: "toggleDayDone" }
-  | { type: "startWorkout"; stamp: Stamped }
-  | { type: "logSet"; values: SetValues; now: number }
-  | { type: "addSet"; now: number }
-  | { type: "skipExercise"; now: number }
-  | { type: "adjustRest"; seconds: number; now: number }
-  | { type: "skipRest"; now: number }
-  | { type: "finishWorkout"; now: number }
-  | { type: "undo" }
-  | { type: "celebrated" }
-  | { type: "setTheme"; theme: Theme }
-  | { type: "setMascot"; mascot: boolean };
-
-function initialState(): State {
-  const day = manilaDay(Date.now());
-  return {
-    data: { day, foods: sampleFoods, entries: sampleEntries(day), targets: sampleTargets, routine: sampleRoutine, theme: "dark", mascot: true },
-    celebrating: false,
-  };
-}
-
-function reduce(state: State, action: Action): State {
-  const { data } = state;
-  const { workout } = data;
-  const save = (changes: Partial<Data>, undo?: Omit<Undo, "previous">): State => ({
-    ...state,
-    data: { ...data, ...changes },
-    undo: undo && { ...undo, previous: data },
-  });
-  const saveWorkout = (next: Workout, now: number, undo?: Omit<Undo, "previous" | "at">) =>
-    save({ workout: { ...next, updatedAt: now } }, undo && { ...undo, at: now });
-
-  switch (action.type) {
-    case "logFood": {
-      const { food, meal, quantity, stamp } = action;
-      const now = stamp.createdAt;
-      const entry: Entry = { ...stamp, day: data.day, meal, foodId: food.id, name: food.name, serving: food.serving, quantity, nutrition: food.nutrition };
-      const foods = data.foods.map((f) => (f.id === food.id ? { ...f, lastUsedAt: now, lastQuantity: quantity, updatedAt: now } : f));
-      return save({ foods, entries: [...data.entries, entry] }, { kind: "food", label: `${food.name} added to ${mealName(meal).toLowerCase()}`, at: now });
+function createActions(setUndo: (undo?: Undo) => void, setCelebrating: (on: boolean) => void, setProblem: (text?: string) => void) {
+  /** Runs a change. A failed save is always shown, never swallowed. */
+  async function run<T>(job: () => Promise<T>): Promise<T | undefined> {
+    try {
+      const result = await job();
+      setProblem(undefined);
+      return result;
+    } catch (error) {
+      console.error(error);
+      setProblem("That couldn't be saved. Try again.");
     }
-    case "toggleDayDone":
-      return save({ mark: isDayComplete(data.entries, data.mark) ? "incomplete" : "complete" });
-    case "startWorkout":
-      return save({ workout: startWorkout(data.routine, data.day, action.stamp) });
-    case "logSet":
-      return workout ? saveWorkout(logSet(workout, action.values, action.now), action.now, { kind: "set", label: "Set logged" }) : state;
-    case "addSet": {
-      if (!workout) return state;
-      const at = position(workout)?.exercise ?? workout.exercises.length - 1;
-      return saveWorkout(addSet(workout, at), action.now);
-    }
-    case "skipExercise": {
-      const at = workout && position(workout);
-      if (!workout || !at) return state;
-      const label = `${workout.exercises[at.exercise]!.name} skipped`;
-      return saveWorkout(skipExercise(workout, at.exercise), action.now, { kind: "skip", label });
-    }
-    case "adjustRest":
-      if (!workout?.rest) return state;
-      // Keeps the last undo: changing the rest doesn't make a logged set final.
-      return { ...state, data: { ...data, workout: { ...workout, rest: adjustRest(workout.rest, action.seconds, action.now), updatedAt: action.now } } };
-    case "skipRest":
-      return workout ? { ...state, data: { ...data, workout: { ...workout, rest: undefined, updatedAt: action.now } } } : state;
-    case "finishWorkout":
-      return workout
-        ? { ...saveWorkout(finishWorkout(workout, action.now), action.now, { kind: "finish", label: `${workout.name} finished` }), celebrating: true }
-        : state;
-    case "undo":
-      return state.undo ? { data: state.undo.previous, celebrating: false } : state;
-    case "celebrated":
-      return { ...state, celebrating: false };
-    case "setTheme":
-      return save({ theme: action.theme });
-    case "setMascot":
-      return save({ mascot: action.mascot });
   }
-}
+  type Reversal = Undo["run"] | undefined;
+  const undoable = async (kind: Undo["kind"], label: string, at: number, job: () => Promise<Reversal>) => {
+    const reverse = await run(job);
+    if (reverse) setUndo({ kind, label, at, run: reverse });
+    return !!reverse;
+  };
 
-function createActions(dispatch: (action: Action) => void) {
   return {
-    logFood: (food: Food, meal: Meal, quantity: number) => dispatch({ type: "logFood", food, meal, quantity, stamp: newStamp(Date.now()) }),
-    toggleDayDone: () => dispatch({ type: "toggleDayDone" }),
-    startWorkout: () => dispatch({ type: "startWorkout", stamp: newStamp(Date.now()) }),
-    logSet: (values: SetValues) => dispatch({ type: "logSet", values, now: Date.now() }),
-    addSet: () => dispatch({ type: "addSet", now: Date.now() }),
-    skipExercise: () => dispatch({ type: "skipExercise", now: Date.now() }),
-    adjustRest: (seconds: number) => dispatch({ type: "adjustRest", seconds, now: Date.now() }),
-    skipRest: () => dispatch({ type: "skipRest", now: Date.now() }),
-    finishWorkout: () => dispatch({ type: "finishWorkout", now: Date.now() }),
-    undo: () => dispatch({ type: "undo" }),
-    celebrated: () => dispatch({ type: "celebrated" }),
-    setTheme: (theme: Theme) => dispatch({ type: "setTheme", theme }),
-    setMascot: (mascot: boolean) => dispatch({ type: "setMascot", mascot }),
+    finishSetup: (profile: Profile, kg: number, targets: Nutrition, source: Targets["source"]) => run(() => actions.finishSetup(db, profile, kg, targets, source, Date.now())),
+    saveProfile: (profile: Profile, kg: number) => run(() => actions.saveProfile(db, profile, kg, Date.now())),
+    saveTargets: (targets: Nutrition, source: Targets["source"]) => run(() => actions.saveTargets(db, targets, source, Date.now())),
+    changeSettings: (changes: Partial<Pick<Settings, "theme" | "mascot">>) => run(() => actions.changeSettings(db, changes, Date.now())),
+
+    logFood: (food: Food, meal: Meal, quantity: number) => {
+      const now = Date.now();
+      return undoable("food", `${food.name} added to ${meal}`, now, () => actions.logFood(db, food, meal, quantity, now));
+    },
+    toggleDayDone: () => { setUndo(); return run(() => actions.toggleDayDone(db, Date.now())); },
+
+    startWorkout: () => { setUndo(); return run(() => actions.beginWorkout(db, Date.now())); },
+    logSet: (at: Position, values: SetValues) => {
+      const now = Date.now();
+      return undoable("set", "Set logged", now, () => actions.recordSet(db, at, values, now));
+    },
+    addSet: () => { setUndo(); return run(() => actions.addWorkoutSet(db, Date.now())); },
+    skipExercise: (name: string) => {
+      const now = Date.now();
+      return undoable("skip", `${name} skipped`, now, () => actions.skipWorkoutExercise(db, now));
+    },
+    // Neither of these clears the last undo: changing the rest doesn't make a logged set final.
+    adjustRest: (seconds: number) => run(() => actions.moveRest(db, seconds, Date.now())),
+    skipRest: () => run(() => actions.endRest(db, Date.now())),
+    finishWorkout: async (name: string) => {
+      const now = Date.now();
+      if (await undoable("finish", `${name} finished`, now, () => actions.endWorkout(db, now))) setCelebrating(true);
+    },
+    celebrated: () => setCelebrating(false),
+
+    /** Everything on the phone as one file's text. */
+    makeBackup: () => createBackup(db, Date.now()),
+    backupSaved: () => run(() => actions.changeSettings(db, { lastBackupAt: Date.now() }, Date.now())),
+    readBackup,
+    restore: async (backup: Backup) => {
+      setUndo();
+      return (await run(async () => { await restoreBackup(db, backup); return true; })) ?? false;
+    },
   };
 }
 
-type App = Data & { undoable?: Omit<Undo, "previous">; celebrating: boolean } & ReturnType<typeof createActions>;
+type Actions = ReturnType<typeof createActions>;
+type Extras = { undoable?: Omit<Undo, "run">; undo: () => void; celebrating: boolean; problem?: string };
+export type App = Data & Actions & Extras;
 
-const AppContext = createContext<App | null>(null);
+type Loaded =
+  | { state: "loading" }
+  | { state: "failed" }
+  | { state: "new"; actions: Actions; problem?: string }
+  | { state: "ready"; app: App };
+
+const AppContext = createContext<Loaded>({ state: "loading" });
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(reduce, undefined, initialState);
-  const actions = useMemo(() => createActions(dispatch), []);
-  const app = useMemo<App>(() => ({ ...state.data, undoable: state.undo, celebrating: state.celebrating, ...actions }), [state, actions]);
-  return <AppContext value={app}>{children}</AppContext>;
+  const day = useDay();
+  const [read, setRead] = useState<{ day: string; data: actions.Today } | "failed">();
+  const [undoing, setUndo] = useState<Undo>();
+  const [celebrating, setCelebrating] = useState(false);
+  const [problem, setProblem] = useState<string>();
+  const change = useMemo(() => createActions(setUndo, setCelebrating, setProblem), []);
+
+  useEffect(() => {
+    if (!day) return;
+    const reading = liveQuery(() => actions.readToday(db, day)).subscribe({
+      next: (data) => setRead({ day, data }),
+      error: (error) => { console.error(error); setRead("failed"); },
+    });
+    return () => reading.unsubscribe();
+  }, [day]);
+
+  // Asks the phone not to clear this data when it runs low on space.
+  useEffect(() => { navigator.storage?.persist?.().catch(() => {}); }, []);
+
+  const undo = useCallback(() => {
+    setUndo(undefined);
+    setCelebrating(false);
+    undoing?.run(Date.now()).catch((error) => { console.error(error); setProblem("That couldn't be undone. Try again."); });
+  }, [undoing]);
+
+  const value = useMemo<Loaded>(() => {
+    if (read === "failed") return { state: "failed" };
+    if (!read) return { state: "loading" };
+    const { settings, targets, ...data } = read.data;
+    if (!settings?.profile || !targets) return { state: "new", actions: change, problem };
+    return { state: "ready", app: { ...data, day: read.day, settings, targets, ...change, undoable: undoing, undo, celebrating, problem } };
+  }, [read, change, undoing, undo, celebrating, problem]);
+
+  return <AppContext value={value}>{children}</AppContext>;
 }
 
+/** Before setup and while loading. Most screens should use `useApp`. */
+export function useLoaded(): Loaded {
+  return useContext(AppContext);
+}
+
+/** Works both before and after setup. */
+export function useActions(): Actions {
+  const loaded = useContext(AppContext);
+  if (loaded.state === "ready") return loaded.app;
+  if (loaded.state === "new") return loaded.actions;
+  throw new Error("useActions needs loaded data");
+}
+
+/** The data and every way to change it. Only for screens shown once setup is done. */
 export function useApp(): App {
-  const app = useContext(AppContext);
-  if (!app) throw new Error("useApp needs AppProvider");
-  return app;
+  const loaded = useContext(AppContext);
+  if (loaded.state !== "ready") throw new Error("useApp needs loaded data");
+  return loaded.app;
 }
 
-const never = () => () => {};
+function watchDay(listener: () => void) {
+  const timer = setInterval(listener, 20_000);
+  document.addEventListener("visibilitychange", listener);
+  return () => {
+    clearInterval(timer);
+    document.removeEventListener("visibilitychange", listener);
+  };
+}
 
-/** False in the prebuilt page and until the phone's own data is ready to show. */
-export function useReady(): boolean {
-  return useSyncExternalStore(never, () => true, () => false);
+/** Today in Manila. Moves on at midnight even if the app stays open. Empty in the prebuilt page. */
+function useDay(): string {
+  return useSyncExternalStore(watchDay, () => manilaDay(Date.now()), () => "");
 }

@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Routine } from "@/data/types";
-import { addSet, finishWorkout, logSet, position, setCounts, skipExercise, startWorkout, suggestedValues } from "./workout";
+import { addSet, finishWorkout, logSet, nextRoutine, position, setCounts, skipExercise, startWorkout, suggestedValues } from "./workout";
 
 const stamp = { id: "a", createdAt: 1000, updatedAt: 1000 };
 const routine: Routine = {
   ...stamp,
   name: "Push day",
+  order: 0,
   exercises: [
     { exerciseId: "bench", name: "Bench Press", repMin: 8, repMax: 10, restSec: 120, sets: [{}, {}], last: [{ kg: 60, reps: 9 }, { kg: 60, reps: 8 }] },
     { exerciseId: "press", name: "Overhead Press", repMin: 8, repMax: 10, restSec: 90, sets: [{}], last: [] },
@@ -54,5 +55,16 @@ describe("live workout", () => {
     const done = finishWorkout(start(), 99_000_000);
     expect(done.day).toBe("2026-12-30");
     expect(done.endedAt).toBe(99_000_000);
+    expect(done.status).toBe("done");
+  });
+
+  it("offers routines in order and starts over at the end", () => {
+    const [a, b, c] = ["a", "b", "c"].map((id) => ({ ...routine, id }));
+    const all = [a!, b!, c!];
+    expect(nextRoutine(all)?.id).toBe("a");
+    expect(nextRoutine(all, "a")?.id).toBe("b");
+    expect(nextRoutine(all, "c")?.id).toBe("a");
+    expect(nextRoutine(all, "deleted")?.id).toBe("a");
+    expect(nextRoutine([])).toBeUndefined();
   });
 });

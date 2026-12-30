@@ -2,7 +2,24 @@
 export type Stamped = { id: string; createdAt: number; updatedAt: number };
 
 /** Left behind when a record is deleted, so a future sync knows. Never shown or counted. */
-export type Deletion = { id: string; table: string; deletedAt: number };
+export type Deletion = { id: string; table: string; recordId: string; deletedAt: number };
+
+export type Sex = "female" | "male";
+export type Activity = "sedentary" | "light" | "moderate" | "active" | "very";
+export type Goal = "lose" | "maintain" | "gain";
+/** Weight is not here: it lives in `weights`, one record per day. */
+export type Profile = { sex: Sex; age: number; /** The day that age was given, so it can grow. */ ageDay: string; heightCm: number; activity: Activity; goal: Goal };
+
+/** One record, with the ID "app". */
+export type Settings = Stamped & { profile?: Profile; theme: Theme; mascot: boolean; lastBackupAt?: number };
+
+/** Applies from `day` until a newer record, so past days keep the target they had. */
+export type Targets = Stamped & Nutrition & { day: string; source: "estimate" | "manual" | "adaptive" };
+
+/** `id` is the date. */
+export type Weight = Stamped & { kg: number };
+/** `id` is the date. */
+export type Day = Stamped & { mark: DayMark };
 
 export type Meal = "breakfast" | "lunch" | "dinner" | "snacks";
 export type Nutrition = { kcal: number; protein: number; carbs: number; fat: number };
@@ -47,10 +64,12 @@ export type WorkoutExercise = {
   skipped?: boolean;
 };
 
-export type Routine = Stamped & { name: string; exercises: WorkoutExercise[] };
+export type Routine = Stamped & { name: string; order: number; exercises: WorkoutExercise[] };
 
 export type Workout = Stamped & {
   name: string;
+  routineId?: string;
+  status: "active" | "done";
   /** The day it started, even if it ends after midnight. */
   day: string;
   startedAt: number;

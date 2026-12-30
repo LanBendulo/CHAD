@@ -4,7 +4,7 @@ import { ChevronDown, Ellipsis } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useApp, useReady } from "@/data/store";
+import { useApp } from "@/data/store";
 import type { Workout } from "@/data/types";
 import { clock, secondsLeft, shareLeft } from "@/logic/rest";
 import { formatKg, position, setCounts, suggestedValues, type Position } from "@/logic/workout";
@@ -18,21 +18,19 @@ import { useNow } from "./use-now";
 const page = "mx-auto flex min-h-dvh max-w-[480px] flex-col px-5 pt-[calc(var(--safe-top)+8px)] pb-[calc(var(--safe-bottom)+12px)]";
 
 export function LiveWorkout() {
-  const ready = useReady();
   const { workout } = useApp();
-  if (!ready) return <main className={page} aria-busy="true"><p className="sr-only">Loading your workout</p></main>;
-  if (!workout || workout.endedAt) return <NoWorkout />;
+  if (workout?.status !== "active") return <NoWorkout />;
   return <Active workout={workout} />;
 }
 
 function NoWorkout() {
-  const { routine, startWorkout, mascot } = useApp();
+  const { routine, startWorkout, settings: { mascot } } = useApp();
   return (
     <main className={`${page} items-center justify-center text-center`}>
       {mascot && <Tuko pose="idle" className="size-32" />}
       <h1 className="mt-4 text-section font-bold">No workout in progress</h1>
-      <p className="mt-1 text-muted">{routine.name} is ready when you are.</p>
-      <Button look="main" className="mt-6 min-h-14 w-full" onClick={startWorkout}>Start {routine.name}</Button>
+      <p className="mt-1 text-muted">{routine ? `${routine.name} is ready when you are.` : "You need a routine first. Routines arrive in Phase 4."}</p>
+      {routine && <Button look="main" className="mt-6 min-h-14 w-full" onClick={startWorkout}>Start {routine.name}</Button>}
       <Link href="/" className={`${buttonLook("plain")} mt-2`}>Back to Today</Link>
     </main>
   );
@@ -85,7 +83,7 @@ function SetEntry({ workout, at }: { workout: Workout; at: Position }) {
           <GripWheel label="Reps" unit="reps" ridge="right" whole min={0} max={100} step={1} value={values.reps} onChange={(reps) => setValues((v) => ({ ...v, reps }))} />
         </div>
       </div>
-      <Button look="main" className="min-h-14 w-full" onClick={() => logSet(values)}>Log set</Button>
+      <Button look="main" className="min-h-14 w-full" onClick={() => logSet(at, values)}>Log set</Button>
     </div>
   );
 }
@@ -93,7 +91,7 @@ function SetEntry({ workout, at }: { workout: Workout; at: Position }) {
 const TICKS = Array.from({ length: 60 }, (_, i) => i);
 
 function Rest({ workout, at, now }: { workout: Workout; at: Position; now: number }) {
-  const { adjustRest, skipRest, undoable, undo, mascot } = useApp();
+  const { adjustRest, skipRest, undoable, undo, settings: { mascot } } = useApp();
   const rest = workout.rest!;
   const next = workout.exercises[at.exercise]!;
   const plan = suggestedValues(next, at.set);
@@ -137,18 +135,18 @@ function Rest({ workout, at, now }: { workout: Workout; at: Position; now: numbe
   );
 }
 
-function useFinish() {
+function useFinish(name: string) {
   const { finishWorkout } = useApp();
   const router = useRouter();
   return () => {
-    finishWorkout();
     router.push("/");
+    finishWorkout(name);
   };
 }
 
 function AllDone({ workout }: { workout: Workout }) {
-  const { undoable, undo, mascot } = useApp();
-  const finish = useFinish();
+  const { undoable, undo, settings: { mascot } } = useApp();
+  const finish = useFinish(workout.name);
   return (
     <div className="flex flex-1 flex-col">
       <div className="flex flex-1 flex-col items-center justify-center text-center">
@@ -164,11 +162,11 @@ function AllDone({ workout }: { workout: Workout }) {
 
 function More({ open, onClose, workout, at }: { open: boolean; onClose: () => void; workout: Workout; at: Position | null }) {
   const { addSet, skipExercise } = useApp();
-  const finish = useFinish();
+  const finish = useFinish(workout.name);
   const exercise = workout.exercises[at?.exercise ?? workout.exercises.length - 1]!;
   const items = [
     { name: `Add a set of ${exercise.name}`, run: addSet },
-    ...(at ? [{ name: `Skip ${exercise.name}`, run: skipExercise }] : []),
+    ...(at ? [{ name: `Skip ${exercise.name}`, run: () => skipExercise(exercise.name) }] : []),
     { name: "Finish workout now", run: finish },
   ];
   return (

@@ -3,7 +3,13 @@ import type { Routine, SetValues, Stamped, Workout, WorkoutExercise } from "@/da
 export type Position = { exercise: number; set: number };
 
 export function startWorkout(routine: Routine, day: string, stamp: Stamped): Workout {
-  return { ...stamp, name: routine.name, day, startedAt: stamp.createdAt, exercises: routine.exercises };
+  return { ...stamp, name: routine.name, routineId: routine.id, status: "active", day, startedAt: stamp.createdAt, exercises: routine.exercises };
+}
+
+/** The routine after the last one done, in list order, back to the first after the end. */
+export function nextRoutine(routines: Routine[], lastRoutineId?: string): Routine | undefined {
+  const last = routines.findIndex((r) => r.id === lastRoutineId);
+  return routines[(last + 1) % routines.length];
 }
 
 /** The next set to do, or null when everything is done or skipped. */
@@ -57,7 +63,7 @@ export function skipExercise(workout: Workout, exercise: number): Workout {
 }
 
 export function finishWorkout(workout: Workout, now: number): Workout {
-  return { ...workout, endedAt: now, rest: undefined };
+  return { ...workout, status: "done", endedAt: now, rest: undefined };
 }
 
 export function formatKg(kg: number): string {

@@ -16,7 +16,7 @@ export function MacroLines({ eaten, targets }: { eaten: Nutrition; targets: Nutr
           <dd>
             <span className="number text-section font-bold">{Math.round(eaten[key])}</span> <span className="text-caption text-muted">g</span>
             <span className="my-1.5 block h-1 overflow-hidden rounded-full bg-line" aria-hidden="true">
-              <span className={`block h-full rounded-full transition-[width] duration-[350ms] ${fill}`} style={{ width: `${Math.min(100, (eaten[key] / targets[key]) * 100)}%` }} />
+              <span className={`block h-full rounded-full transition-[width] duration-[350ms] ${fill}`} style={{ width: `${targets[key] > 0 ? Math.min(100, (eaten[key] / targets[key]) * 100) : 0}%` }} />
             </span>
             <span className="text-caption text-muted">of {targets[key]} g</span>
           </dd>

@@ -161,6 +161,7 @@ export function FoodSheet({ open, startMeal, onClose }: { open: boolean; startMe
           : <p className="mt-10 text-center text-muted">No food matches “{query.trim()}”.</p>
       ) : (
         <>
+          {foods.length === 0 && <p className="mt-10 text-center text-muted">No foods yet. Adding your own arrives in Phase 3.</p>}
           <List title="Recent" foods={recentFoods(foods)} meal={meal} onPick={setPicked} />
           <List title="Favorites" foods={foods.filter((f) => f.favorite)} meal={meal} onPick={setPicked} />
         </>
