@@ -50,6 +50,7 @@ async function offline(browser) {
   const tap = (name, options) => again.getByRole("button", { name, ...options }).first().click();
   await tap("Start Push day");
   await tap("Log set");
+  await again.getByRole("timer").waitFor(); // It shows only once the set is saved.
   await again.reload();
   await again.getByRole("timer").waitFor();
   await again.goto(base);
