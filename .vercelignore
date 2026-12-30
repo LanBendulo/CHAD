@@ -1,0 +1,8 @@
+reference/
+screenshots/
+node_modules/
+.next/
+out/
+.env*
+*.log
+*.tsbuildinfo

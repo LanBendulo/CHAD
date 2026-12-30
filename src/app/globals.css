@@ -1,0 +1,190 @@
+@import "tailwindcss";
+
+/* The only place colors, type, spacing and motion are defined. Rules for using them: DESIGN.md */
+@theme {
+  --*: initial;
+
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-bg: light-dark(#f3f6f5, #0d1416);
+  --color-surface: light-dark(#ffffff, #172124);
+  --color-raised: light-dark(#e6ecea, #213034);
+  --color-ink: light-dark(#101a1c, #f2f6f5);
+  --color-muted: light-dark(#4f5e60, #a3b3b3);
+  --color-line: light-dark(#d3dcda, #2c3d42);
+  --color-brand: light-dark(#a83e12, #ff8552);
+  --color-carbs: light-dark(#7a5600, #f2c14e);
+  --color-fat: light-dark(#1f639b, #7db7e8);
+  --color-success: light-dark(#1e6e43, #6fcf97);
+  --color-on-fill: light-dark(#ffffff, #0d1416);
+  --color-action: #ff8552;
+  --color-on-action: #0d1416;
+  --color-scrim: rgb(4 8 9 / 0.6);
+
+  --color-tuko: #4f8288;
+  --color-tuko-shade: #3a666d;
+  --color-tuko-line: #1f3a40;
+  --color-tuko-belly: #c4dad5;
+  --color-tuko-spot: #ff8552;
+  --color-tuko-eye: #ffd37a;
+  --color-tuko-shine: #fffaf0;
+  --color-tuko-pupil: #0d1416;
+
+  --font-sans: system-ui, sans-serif;
+  --font-number: ui-rounded, system-ui, sans-serif;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  /* 1rem is 17px: 56, 34, 22, 17 and 13 */
+  --text-hero: 3.2941rem;
+  --text-hero--line-height: 1;
+  --text-title: 2rem;
+  --text-title--line-height: 1.15;
+  --text-section: 1.2941rem;
+  --text-section--line-height: 1.25;
+  --text-body: 1rem;
+  --text-body--line-height: 1.4;
+  --text-caption: 0.7647rem;
+  --text-caption--line-height: 1.35;
+
+  --spacing: 4px;
+  --radius-pad: 12px;
+  --radius-panel: 20px;
+  --radius-sheet: 28px;
+  --radius-full: 999px;
+
+  --ease-spring: linear(0, 0.083, 0.26, 0.456, 0.632, 0.773, 0.875, 0.944, 0.985, 1.008, 1.018, 1.02, 1.018, 1.014, 1.011, 1.007, 1.004, 1.002, 1.001, 1, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  --default-transition-duration: 200ms;
+  --default-transition-timing-function: var(--ease-spring);
+}
+
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --sheet-time: 350ms;
+  --tabbar: 60px;
+  --tabbar-bottom: max(12px, calc(var(--safe-bottom) - 8px));
+  --keyboard: 0px;
+  --wheel: 168px;
+  --ring: 190px;
+  color-scheme: dark;
+}
+@media (min-height: 760px) { :root { --wheel: 216px; --ring: 240px; } }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="system"] { color-scheme: light dark; }
+
+@layer base {
+  html {
+    font-size: 106.25%; /* 17px */
+    background: var(--color-bg);
+    color: var(--color-ink);
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* On iPhone, follow the Text Size setting. Its default is also 17px. */
+  @supports (-webkit-touch-callout: none) {
+    html { font: -apple-system-body; }
+  }
+  html:has(dialog[open]) { overflow: hidden; }
+  body {
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior-y: none;
+  }
+  button { touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  button:not(:disabled) { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--color-ink); outline-offset: 2px; }
+  input::placeholder { color: var(--color-muted); opacity: 1; }
+}
+
+@utility number {
+  font-family: var(--font-number);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+/* Translucent layer for floating controls only. Solid unless blur is supported and wanted. */
+@utility floating {
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    @media not (prefers-reduced-transparency: reduce) {
+      background: color-mix(in srgb, var(--color-surface) 78%, transparent);
+      -webkit-backdrop-filter: blur(20px) saturate(1.6);
+      backdrop-filter: blur(20px) saturate(1.6);
+    }
+  }
+}
+
+/* The grip texture, shared by the Grip Bar, wheels and set pads. */
+@utility ridges {
+  background-image: repeating-linear-gradient(to bottom, currentColor 0 3px, transparent 3px 8px);
+}
+
+@utility pressable {
+  transition-property: scale, background-color, opacity;
+  &:active:not(:disabled) { scale: 0.97; }
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
+.sheet {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: 480px;
+  max-height: calc(100dvh - var(--safe-top) - 12px);
+  margin: 0 auto;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  outline: none;
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  translate: 0 100%;
+  transition: translate var(--sheet-time) var(--ease-sheet), overlay var(--sheet-time) allow-discrete, display var(--sheet-time) allow-discrete;
+}
+.sheet[open] { display: flex; flex-direction: column; translate: 0 0; }
+.sheet::backdrop { background: transparent; transition: background-color var(--sheet-time), overlay var(--sheet-time) allow-discrete, display var(--sheet-time) allow-discrete; }
+.sheet[open]::backdrop { background: var(--color-scrim); }
+@starting-style {
+  .sheet[open] { translate: 0 100%; }
+  .sheet[open]::backdrop { background: transparent; }
+}
+
+.wheel-row { transition: scale 120ms ease-out, color 120ms ease-out; }
+
+.enter { animation: enter 200ms var(--ease-spring); }
+@keyframes enter { from { opacity: 0; translate: 0 8px; } }
+
+.pad-fill { animation: pad-fill 200ms var(--ease-spring); }
+@keyframes pad-fill { from { scale: 0.8; } }
+
+.tuko * { transform-box: view-box; }
+.tuko-breathe { transform-origin: 60px 104px; animation: tuko-breathe 3.6s ease-in-out infinite; }
+@keyframes tuko-breathe { 50% { transform: scaleY(1.02); } }
+.tuko-tail { animation: tuko-tail 4.4s ease-in-out infinite; }
+@keyframes tuko-tail { 50% { transform: rotate(5deg); } }
+.tuko-lid { transform: scaleY(0); animation: tuko-blink 5.2s linear infinite; }
+@keyframes tuko-blink { 0%, 95%, 100% { transform: scaleY(0); } 97%, 98% { transform: scaleY(1); } }
+.tuko-jump { transform-origin: 60px 110px; animation: tuko-jump 0.6s var(--ease-spring) 3; }
+@keyframes tuko-jump { 0%, 100% { transform: translateY(0) scaleY(0.96); } 45% { transform: translateY(-9px) scaleY(1.03); } }
+.tuko-flex { animation: tuko-flex 2.4s ease-in-out infinite; }
+@keyframes tuko-flex { 0%, 60%, 100% { transform: scale(1); } 30% { transform: scale(1.18); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, ::backdrop {
+    animation: none !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}

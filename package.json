@@ -1,0 +1,36 @@
+{
+  "name": "chad",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "node scripts/test.mjs",
+    "check": "npm run typecheck && npm run lint && npm run test && npm run build",
+    "phone": "npm run build && serve out -l tcp://0.0.0.0:3000",
+    "screenshots": "node scripts/screenshots.mjs",
+    "interactions": "node scripts/interactions.mjs"
+  },
+  "dependencies": {
+    "lucide-react": "^1.97.0",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "^4.3.5",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^10.17.0",
+    "eslint-config-next": "^16.5.3",
+    "playwright": "^1.66.1",
+    "serve": "^14.2.8",
+    "serve-handler": "^6.1.8",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}
