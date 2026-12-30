@@ -9,6 +9,8 @@ export const metadata: Metadata = {
   description: "My macro and workout tracker.",
   applicationName: "CHAD",
   appleWebApp: { capable: true, title: "CHAD", statusBarStyle: "black-translucent" },
+  // Next.js only writes the newer name of this tag. iPhones have long used this one.
+  other: { "apple-mobile-web-app-capable": "yes" },
   robots: { index: false, follow: false },
   formatDetection: { telephone: false, date: false, address: false, email: false },
 };
